@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Goal-Based Money Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root{--bg:#080c08;--bg2:#0d150d;--card:#111a11;--border:#1e2e1e;--gold:#FFD700;--gold-dim:#B8960F;--green:#22C55E;--green-dim:#166534;--red:#EF4444;--text:#E8F0E8;--muted:#6B8A6B}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.bg-atmo{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 600px 400px at 20% 20%,rgba(34,197,94,.06) 0%,transparent 70%),radial-gradient(ellipse 500px 500px at 80% 80%,rgba(255,215,0,.04) 0%,transparent 70%)}
+.particles{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.particle{position:absolute;width:3px;height:3px;background:var(--gold);border-radius:50%;opacity:0;animation:fUp linear infinite}
+@keyframes fUp{0%{opacity:0;transform:translateY(100vh) scale(0)}10%{opacity:.6}90%{opacity:.3}100%{opacity:0;transform:translateY(-10vh) scale(1)}}
+.screen{display:none;position:relative;z-index:1;min-height:100vh}
+.screen.active{display:flex;flex-direction:column}
+
+#welcomeScreen{align-items:center;justify-content:center;padding:20px;text-align:center}
+.w-badge{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,rgba(255,215,0,.15),rgba(34,197,94,.1));border:1px solid rgba(255,215,0,.3);padding:8px 20px;border-radius:50px;font-size:.8rem;color:var(--gold);margin-bottom:24px;letter-spacing:2px;text-transform:uppercase;animation:pG 2s ease-in-out infinite}
+@keyframes pG{0%,100%{box-shadow:0 0 15px rgba(255,215,0,.1)}50%{box-shadow:0 0 30px rgba(255,215,0,.25)}}
+.w-title{font-family:'Chakra Petch',sans-serif;font-size:clamp(2.5rem,7vw,4.5rem);font-weight:700;line-height:1.1;background:linear-gradient(135deg,var(--gold),#FFF7CC 40%,var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:16px}
+.w-sub{font-size:1.1rem;color:var(--muted);max-width:450px;margin-bottom:40px;line-height:1.6}
+
+.goal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;max-width:660px;width:100%;margin-bottom:0}
+.goal-card{background:var(--card);border:2px solid var(--border);border-radius:16px;padding:22px 14px;cursor:pointer;transition:all .3s}
+.goal-card:hover{border-color:var(--gold-dim);transform:translateY(-3px);box-shadow:0 8px 25px rgba(255,215,0,.1)}
+.goal-card.sel{border-color:var(--gold);box-shadow:0 0 20px rgba(255,215,0,.2);background:linear-gradient(135deg,rgba(255,215,0,.08),var(--card))}
+.g-icon{font-size:2.4rem;margin-bottom:10px;display:block}
+.g-name{font-weight:600;font-size:.95rem;margin-bottom:3px}
+.g-price{color:var(--gold);font-weight:700;font-size:.9rem;font-family:'Chakra Petch',sans-serif}
+
+.custom-box{max-width:660px;width:100%;margin-top:16px;padding:20px;background:var(--card);border:2px solid var(--border);border-radius:16px;display:none;text-align:left}
+.custom-box.vis{display:block;border-color:var(--gold-dim);animation:fS .3s ease}
+@keyframes fS{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+.custom-box label{display:block;font-size:.85rem;color:var(--gold);margin-bottom:10px;font-weight:600}
+.custom-box input{width:100%;background:var(--bg2);border:2px solid var(--border);color:var(--text);padding:14px 16px;border-radius:10px;font-size:1.1rem;font-family:'Space Grotesk',sans-serif;outline:none;transition:border-color .2s}
+.custom-box input:focus{border-color:var(--gold)}
+.custom-box input::placeholder{color:#3a4a3a}
+.c-hint{font-size:.72rem;color:var(--muted);margin-top:8px}
+.c-prev{font-size:1.3rem;font-weight:700;color:var(--gold);font-family:'Chakra Petch',sans-serif;margin-top:10px;min-height:1.5rem}
+
+.btn-start{background:linear-gradient(135deg,var(--gold-dim),var(--gold));color:#080c08;font-family:'Chakra Petch',sans-serif;font-size:1.1rem;font-weight:700;border:none;padding:16px 48px;border-radius:12px;cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all .3s;margin-top:28px}
+.btn-start:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 30px rgba(255,215,0,.3)}
+.btn-start:disabled{opacity:.3;cursor:not-allowed}
+
+#gameScreen{padding:0}
+.top-bar{background:linear-gradient(180deg,var(--bg2),transparent);padding:16px 20px 12px;position:sticky;top:0;z-index:10;backdrop-filter:blur(10px)}
+.top-bar-row{display:flex;align-items:center;justify-content:space-between;max-width:600px;margin:0 auto;gap:12px}
+.lv-badge{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,rgba(255,215,0,.15),rgba(255,215,0,.05));border:1px solid rgba(255,215,0,.3);padding:6px 14px;border-radius:10px}
+.lv-badge .lt{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:.8rem;color:var(--gold)}
+.lv-badge .ln{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:1.2rem;color:var(--gold)}
+.xp-w{flex:1;max-width:200px}
+.xp-lb{display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted);margin-bottom:4px}
+.xp-bo{height:8px;background:var(--bg);border-radius:10px;overflow:hidden;border:1px solid var(--border)}
+.xp-bi{height:100%;border-radius:10px;background:linear-gradient(90deg,var(--green-dim),var(--green));transition:width .6s cubic-bezier(.22,1,.36,1)}
+.sk-badge{display:flex;align-items:center;gap:6px;background:linear-gradient(135deg,rgba(239,68,68,.15),rgba(239,68,68,.05));border:1px solid rgba(239,68,68,.3);padding:6px 14px;border-radius:10px}
+.sk-badge i{color:#EF4444;font-size:.9rem}
+.sk-badge span{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:.9rem;color:#FCA5A5}
+.gc{flex:1;padding:20px;max-width:600px;margin:0 auto;width:100%}
+.tc{background:linear-gradient(135deg,var(--card),#162016);border:1px solid var(--border);border-radius:20px;padding:28px;margin-bottom:20px;position:relative;overflow:hidden}
+.tc::before{content:'';position:absolute;top:-50%;right:-50%;width:200px;height:200px;background:radial-gradient(circle,rgba(255,215,0,.06),transparent 70%);pointer-events:none}
+.th{display:flex;align-items:center;gap:16px;margin-bottom:24px}
+.tiw{width:64px;height:64px;background:linear-gradient(135deg,rgba(255,215,0,.15),rgba(255,215,0,.05));border:1px solid rgba(255,215,0,.2);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.8rem}
+.ti h2{font-family:'Chakra Petch',sans-serif;font-size:1.3rem;font-weight:700;margin-bottom:2px}
+.ti .pt{color:var(--muted);font-size:.85rem}
+.ti .pt b{color:var(--gold);font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:1rem}
+.prw{display:flex;justify-content:center;margin-bottom:24px}
+.prc{position:relative;width:200px;height:200px}
+.pr-ring{transform:rotate(-90deg)}
+.pr-bg{fill:none;stroke:var(--border);stroke-width:10}
+.pr-fl{fill:none;stroke:url(#pgr);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .8s cubic-bezier(.22,1,.36,1);filter:drop-shadow(0 0 8px rgba(34,197,94,.4))}
+.prc-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pr-pct{font-family:'Chakra Petch',sans-serif;font-size:2.8rem;font-weight:700;background:linear-gradient(135deg,var(--green),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1}
+.pr-lb{font-size:.75rem;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:1px}
+.ms{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.ms-b{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center}
+.ms-b .ml{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.ms-b .mv{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:1.3rem}
+.ms-b .mv.sg{color:var(--green)}
+.ms-b .mv.rg{color:var(--gold)}
+.mst{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;padding:0 8px;position:relative}
+.mst::before{content:'';position:absolute;top:50%;left:24px;right:24px;height:2px;background:var(--border);transform:translateY(-50%)}
+.md{width:36px;height:36px;border-radius:50%;background:var(--bg2);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:700;color:var(--muted);position:relative;z-index:1;transition:all .4s}
+.md.rch{border-color:var(--green);background:rgba(34,197,94,.15);color:var(--green);box-shadow:0 0 12px rgba(34,197,94,.3)}
+.md.cur{border-color:var(--gold);background:rgba(255,215,0,.15);color:var(--gold);animation:mp 1.5s ease-in-out infinite}
+@keyframes mp{0%,100%{box-shadow:0 0 8px rgba(255,215,0,.2)}50%{box-shadow:0 0 20px rgba(255,215,0,.4)}}
+.as{margin-bottom:20px}
+.stl{font-family:'Chakra Petch',sans-serif;font-size:.8rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:2px;margin-bottom:12px}
+.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.qb{background:var(--card);border:1px solid var(--border);color:var(--text);padding:12px 8px;border-radius:10px;cursor:pointer;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:.9rem;transition:all .2s}
+.qb:hover{border-color:var(--gold-dim);background:rgba(255,215,0,.05);transform:translateY(-1px)}
+.qb:active{transform:scale(.97)}
+.ar{display:flex;gap:8px}
+.ar input{flex:1;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:14px 16px;border-radius:10px;font-size:1rem;font-family:'Space Grotesk',sans-serif;outline:none;transition:border-color .2s}
+.ar input:focus{border-color:var(--gold-dim)}
+.ar input::placeholder{color:var(--muted)}
+.bn{background:linear-gradient(135deg,var(--green-dim),var(--green));color:#fff;border:none;padding:14px 24px;border-radius:10px;cursor:pointer;font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:1rem;letter-spacing:1px;transition:all .2s;white-space:nowrap}
+.bn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(34,197,94,.3)}
+.bn:active{transform:scale(.97)}
+.bt{background:transparent;border:1px solid rgba(239,68,68,.3);color:#FCA5A5;padding:14px 20px;border-radius:10px;cursor:pointer;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:.85rem;transition:all .2s;white-space:nowrap}
+.bt:hover{border-color:var(--red);background:rgba(239,68,68,.1)}
+.ag{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ac{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 8px;text-align:center;transition:all .3s}
+.ac.lk{opacity:.3}
+.ac.ul{border-color:rgba(255,215,0,.3);background:linear-gradient(135deg,rgba(255,215,0,.08),transparent)}
+.ac .ai{font-size:1.4rem;margin-bottom:4px;display:block}
+.ac .an{font-size:.58rem;color:var(--muted);line-height:1.3}
+.ac.ul .an{color:var(--gold)}
+.hl{max-height:200px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.hi{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;animation:sI .3s ease}
+@keyframes sI{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+.hi-i{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.8rem;flex-shrink:0}
+.hi-i.i{background:rgba(34,197,94,.15);color:var(--green)}
+.hi-i.o{background:rgba(239,68,68,.15);color:var(--red)}
+.hi-i.l{background:rgba(255,215,0,.15);color:var(--gold)}
+.hd{flex:1}
+.hd .ht{font-size:.85rem}
+.hd .hm{font-size:.7rem;color:var(--muted)}
+.ha{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:.9rem}
+.ha.hp{color:var(--green)}
+.ha.hm{color:var(--red)}
+.bb{background:var(--bg2);border-top:1px solid var(--border);padding:12px 20px;display:flex;justify-content:center;gap:8px;position:sticky;bottom:0;z-index:10;backdrop-filter:blur(10px)}
+.bb button{background:var(--card);border:1px solid var(--border);color:var(--muted);padding:10px 20px;border-radius:8px;cursor:pointer;font-size:.8rem;transition:all .2s;font-family:'Space Grotesk',sans-serif}
+.bb button:hover{border-color:var(--gold-dim);color:var(--text)}
+.ov{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;flex-direction:column}
+.ov.show{display:flex;animation:fi .3s}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+.lu-t{font-family:'Chakra Petch',sans-serif;font-size:1rem;color:var(--gold);letter-spacing:4px;text-transform:uppercase;margin-bottom:8px;animation:lb .6s ease}
+.lu-l{font-family:'Chakra Petch',sans-serif;font-size:5rem;font-weight:700;background:linear-gradient(135deg,var(--gold),#FFF7CC,var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:lb .6s ease .1s both}
+.lu-s{color:var(--muted);margin-top:8px;font-size:.9rem;animation:lb .6s ease .2s both}
+@keyframes lb{0%{opacity:0;transform:scale(.5) translateY(30px)}60%{transform:scale(1.1) translateY(-5px)}100%{opacity:1;transform:scale(1) translateY(0)}}
+.wo{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:20px}
+.wo.show{display:flex;animation:fi .5s}
+.wt{font-size:5rem;margin-bottom:16px;animation:ws 1s ease}
+@keyframes ws{0%{transform:rotateY(0) scale(0)}50%{transform:rotateY(360deg) scale(1.2)}100%{transform:rotateY(360deg) scale(1)}}
+.wn{font-family:'Chakra Petch',sans-serif;font-size:2.5rem;font-weight:700;background:linear-gradient(135deg,var(--gold),#FFF7CC);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:8px}
+.ws{color:var(--muted);margin-bottom:32px;font-size:1rem}
+.wg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:32px}
+.wgs{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+.wgs .wv{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:1.4rem;color:var(--gold)}
+.wgs .wl{font-size:.7rem;color:var(--muted);margin-top:4px}
+.ba{background:linear-gradient(135deg,var(--gold-dim),var(--gold));color:#080c08;border:none;padding:14px 36px;border-radius:10px;cursor:pointer;font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:1rem}
+.cc{position:fixed;inset:0;z-index:99;pointer-events:none;overflow:hidden}
+.cp{position:absolute;width:10px;height:10px;top:-10px;animation:cf linear forwards}
+@keyframes cf{0%{transform:translateY(0) rotate(0);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+.tc-c{position:fixed;top:20px;right:20px;z-index:200;display:flex;flex-direction:column;gap:8px}
+.tst{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 18px;font-size:.85rem;display:flex;align-items:center;gap:10px;animation:tI .3s ease,tO .3s ease 2.5s forwards;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+@keyframes tI{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}
+@keyframes tO{to{opacity:0;transform:translateX(40px)}}
+.tst i{font-size:1rem}
+.tst.ok i{color:var(--green)}.tst.wr i{color:var(--gold)}.tst.er i{color:var(--red)}.tst.in i{color:#60A5FA}
+.mo{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;padding:20px}
+.mo.show{display:flex;animation:fi .2s}
+.mb{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px;max-width:380px;width:100%}
+.mb h3{font-family:'Chakra Petch',sans-serif;font-size:1.2rem;font-weight:700;margin-bottom:12px}
+.mb p{color:var(--muted);font-size:.9rem;margin-bottom:20px;line-height:1.5}
+.ma{display:flex;gap:8px;justify-content:flex-end}
+.ma button{padding:10px 20px;border-radius:8px;cursor:pointer;font-family:'Space Grotesk',sans-serif;font-size:.85rem;border:1px solid var(--border);transition:all .2s}
+.mc{background:transparent;color:var(--muted)}.mc:hover{color:var(--text);border-color:var(--muted)}
+.mr{background:var(--red);color:#fff;border-color:var(--red)}.mr:hover{background:#DC2626}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+@media(max-width:480px){.qa{grid-template-columns:repeat(3,1fr)}.ag{grid-template-columns:repeat(3,1fr)}.wg{grid-template-columns:1fr}.prc{width:170px;height:170px}.pr-pct{font-size:2.2rem}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="bg-atmo"></div>
+<div class="particles" id="ptc"></div>
+<div class="tc-c" id="tcc"></div>
+<div class="cc" id="cfc"></div>
+
+<div class="ov" id="luOv"><div class="lu-t">Level Up</div><div class="lu-l" id="luL">2</div><div class="lu-s" id="luS"></div></div>
+
+<div class="wo" id="winOv">
+<div class="wt"><i class="fas fa-trophy" style="color:var(--gold)"></i></div>
+<div class="wn">Target Tercapai!</div>
+<div class="ws" id="winS"></div>
+<div class="wg">
+<div class="wgs"><div class="wv" id="wT">-</div><div class="wl">Total Nabung</div></div>
+<div class="wgs"><div class="wv" id="wL">-</div><div class="wl">Level Akhir</div></div>
+<div class="wgs"><div class="wv" id="wK">-</div><div class="wl">Max Streak</div></div>
+</div>
+<button class="ba" onclick="resetAll()">Main Lagi</button>
+</div>
+
+<div class="mo" id="trM">
+<div class="mb">
+<h3>Tarik Dana</h3>
+<p>Masukkan jumlah yang ingin ditarik.</p>
+<input type="number" id="trI" placeholder="Jumlah tarikan..." style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:12px 14px;border-radius:8px;font-size:1rem;font-family:'Space Grotesk',sans-serif;outline:none;margin-bottom:20px">
+<div class="ma"><button class="mc" onclick="closeTr()">Batal</button><button class="mr" onclick="doTr()">Tarik</button></div>
+</div>
+</div>
+
+<!-- WELCOME -->
+<div class="screen active" id="welcomeScreen">
+<div class="w-badge"><i class="fas fa-gamepad"></i> Savings RPG</div>
+<div class="w-title">Goal-Based<br>Money Game</div>
+<p class="w-sub">Pilih target impianmu, nabung tiap hari, naik level, raih achievement.</p>
+<div class="goal-grid" id="gGrid"></div>
+<div class="custom-box" id="cBox">
+<label><i class="fas fa-star" style="color:#F472B6"></i> Masukkan harga target impianmu:</label>
+<input type="number" id="cInp" placeholder="Contoh: 5000000">
+<div class="c-hint">Tulis angka saja tanpa titik. Contoh: 2500000</div>
+<div class="c-prev" id="cPrev"></div>
+</div>
+<button class="btn-start" id="btnS" disabled>Mulai Permainan</button>
+</div>
+
+<!-- GAME -->
+<div class="screen" id="gameScreen">
+<div class="top-bar"><div class="top-bar-row">
+<div class="lv-badge"><span class="lt">LV</span><span class="ln" id="dLv">1</span></div>
+<div class="xp-w"><div class="xp-lb"><span>XP</span><span id="dXt">0/100</span></div><div class="xp-bo"><div class="xp-bi" id="dXb" style="width:0%"></div></div></div>
+<div class="sk-badge"><i class="fas fa-fire"></i><span id="dSk">0</span></div>
+</div></div>
+<div class="gc">
+<div class="tc">
+<div class="th"><div class="tiw" id="tIc"></div><div class="ti"><h2 id="tNm">-</h2><div class="pt">Target: <b id="tPr">-</b></div></div></div>
+<div class="prw"><div class="prc">
+<svg class="pr-ring" width="200" height="200" viewBox="0 0 200 200"><defs><linearGradient id="pgr" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#22C55E"/><stop offset="100%" stop-color="#FFD700"/></linearGradient></defs><circle class="pr-bg" cx="100" cy="100" r="85"/><circle class="pr-fl" id="pFl" cx="100" cy="100" r="85" stroke-dasharray="534.07" stroke-dashoffset="534.07"/></svg>
+<div class="prc-c"><div class="pr-pct" id="dPc">0%</div><div class="pr-lb">Terkumpul</div></div>
+</div></div>
+<div class="ms"><div class="ms-b"><div class="ml">Tersimpan</div><div class="mv sg" id="dSv">Rp 0</div></div><div class="ms-b"><div class="ml">Kurang</div><div class="mv rg" id="dRm">Rp 0</div></div></div>
+<div class="mst" id="mTr"></div>
+</div>
+<div class="as"><div class="stl">Nabung Sekarang</div><div class="qa" id="qAm"></div>
+<div class="ar"><input type="number" id="nInp" placeholder="Atau masukkan nominal..."><button class="bn" id="nBtn"><i class="fas fa-plus"></i> Nabung</button><button class="bt" id="tBtn"><i class="fas fa-minus"></i> Tarik</button></div>
+</div>
+<div class="as"><div class="stl">Achievement</div><div class="ag" id="aGr"></div></div>
+<div class="as"><div class="stl">Riwayat</div><div class="hl" id="hLs"><div style="text-align:center;color:var(--muted);font-size:.85rem;padding:20px">Belum ada aktivitas</div></div></div>
+</div>
+<div class="bb"><button id="rstBtn"><i class="fas fa-redo"></i> Ganti Target</button><button id="infBtn"><i class="fas fa-info-circle"></i> Info</button></div>
+</div>
+
+<script>
+/* ====== DATA ====== */
+var GOALS=[
+{id:'hp',nm:'Smartphone Baru',ic:'<i class="fas fa-mobile-alt" style="color:#60A5FA"></i>',pr:4000000},
+{id:'motor',nm:'Motor',ic:'<i class="fas fa-motorcycle" style="color:#F97316"></i>',pr:18000000},
+{id:'laptop',nm:'Laptop',ic:'<i class="fas fa-laptop" style="color:#A78BFA"></i>',pr:8000000},
+{id:'ps5',nm:'PlayStation 5',ic:'<i class="fas fa-gamepad" style="color:#34D399"></i>',pr:7000000},
+{id:'sepeda',nm:'Sepeda',ic:'<i class="fas fa-bicycle" style="color:#FBBF24"></i>',pr:3500000},
+{id:'custom',nm:'Target Lainnya',ic:'<i class="fas fa-star" style="color:#F472B6"></i>',pr:0}
+];
+var ACHS=[
+{id:'first',nm:'Langkah Pertama',ic:'<i class="fas fa-shoe-prints"></i>',ck:function(s){return s.td>=1}},
+{id:'p25',nm:'25% Jalan',ic:'<i class="fas fa-road"></i>',ck:function(s){return s.pc>=25}},
+{id:'p50',nm:'Separuh Jalan',ic:'<i class="fas fa-mountain"></i>',ck:function(s){return s.pc>=50}},
+{id:'p75',nm:'Hampir Sampai',ic:'<i class="fas fa-flag-checkered"></i>',ck:function(s){return s.pc>=75}},
+{id:'l3',nm:'Pemula Tangguh',ic:'<i class="fas fa-shield-alt"></i>',ck:function(s){return s.lv>=3}},
+{id:'l5',nm:'Pejuang Tabungan',ic:'<i class="fas fa-fist-raised"></i>',ck:function(s){return s.lv>=5}},
+{id:'l10',nm:'Master Nabung',ic:'<i class="fas fa-crown"></i>',ck:function(s){return s.lv>=10}},
+{id:'s3',nm:'Konsisten 3 Hari',ic:'<i class="fas fa-calendar-check"></i>',ck:function(s){return s.mx>=3}},
+{id:'s7',nm:'Seminggu Penuh',ic:'<i class="fas fa-fire-alt"></i>',ck:function(s){return s.mx>=7}},
+{id:'s30',nm:'Sebulan Nonstop',ic:'<i class="fas fa-meteor"></i>',ck:function(s){return s.mx>=30}},
+{id:'b5',nm:'Nabung Besar 5x',ic:'<i class="fas fa-gem"></i>',ck:function(s){return s.bd>=5}},
+{id:'done',nm:'Target Tercapai',ic:'<i class="fas fa-trophy"></i>',ck:function(s){return s.pc>=100}}
+];
+
+/* ====== STATE ====== */
+var S=null, selG=null, cPrice=0;
+var KEY='mg_final_v4';
+
+function xpL(l){return Math.round(100*Math.pow(1.35,l-1))}
+function fR(n){if(n>=1e6){var v=n/1e6;return'Rp '+(v%1?v.toFixed(1):v)+' jt'}if(n>=1e3)return'Rp '+(n/1e3)+' rb';return'Rp '+n}
+function fF(n){return'Rp '+n.toLocaleString('id-ID')}
+function qA(t){return[Math.round(t*.1/1e3)*1e3,Math.round(t*.05/1e3)*1e3,Math.round(t*.02/1e3)*1e3,Math.round(t*.01/1e3)*1e3]}
+
+function mkS(g){
+  return{gid:g.id,gn:g.nm,gi:g.ic,gp:g.pr,
+    saved:0,lv:1,xp:0,sk:0,mx:0,ld:null,
+    td:0,bd:0,pc:0,hist:[],achs:[],won:false};
+}
+
+function sv(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function ld(){
+  try{
+    var d=localStorage.getItem(KEY);
+    if(!d)return false;
+    var p=JSON.parse(d);
+    // Validasi data lengkap
+    if(!p||!p.gid||!p.gn||!p.gi||!p.gp||p.gp<=0)return false;
+    S=p;return true;
+  }catch(e){return false}
+}
+
+/* ====== INIT: pasang semua event SEKALI ====== */
+function init(){
+  buildGrid();
+  buildCustom();
+  buildButtons();
+
+  // Cek ada save yang valid
+  if(ld()){
+    goGame();
+  }
+}
+
+function buildGrid(){
+  var g=document.getElementById('gGrid');
+  GOALS.forEach(function(goal){
+    var c=document.createElement('div');
+    c.className='goal-card';
+    c.innerHTML='<span class="g-icon">'+goal.ic+'</span><div class="g-name">'+goal.nm+'</div><div class="g-price">'+(goal.pr?fR(goal.pr):'Tentukan sendiri')+'</div>';
+
+    c.addEventListener('click',function(){
+      // Hapus selection lain
+      var all=g.querySelectorAll('.goal-card');
+      for(var i=0;i<all.length;i++)all[i].classList.remove('sel');
+      c.classList.add('sel');
+      selG=goal;
+
+      var box=document.getElementById('cBox');
+      if(goal.id==='custom'){
+        box.classList.add('vis');
+        setTimeout(function(){document.getElementById('cInp').focus()},100);
+        chkCustom();
+      }else{
+        box.classList.remove('vis');
+        document.getElementById('btnS').disabled=false;
+      }
+    });
+    g.appendChild(c);
+  });
+}
+
+function buildCustom(){
+  document.getElementById('cInp').addEventListener('input',function(){
+    chkCustom();
+  });
+}
+
+function chkCustom(){
+  var raw=document.getElementById('cInp').value.replace(/\./g,'').replace(/,/g,'');
+  var v=parseInt(raw)||0;
+  cPrice=v;
+  document.getElementById('cPrev').textContent=v>0?fF(v):'';
+  document.getElementById('btnS').disabled=(v<=0);
+}
+
+function buildButtons(){
+  // Tombol mulai — pake addEventListener, bukan onclick inline
+  document.getElementById('btnS').addEventListener('click',function(){
+    if(!selG){showToast('Pilih target dulu','wr');return}
+    var g={id:selG.id,nm:selG.nm,ic:selG.ic,pr:selG.pr};
+    if(g.id==='custom'){
+      var raw=document.getElementById('cInp').value.replace(/\./g,'').replace(/,/g,'');
+      var v=parseInt(raw)||0;
+      if(v<=0){showToast('Masukkan harga target dulu','wr');return}
+      g.pr=v;
+      g.nm='Target Custom ('+fR(v)+')';
+    }
+    S=mkS(g);
+    sv();
+    goGame();
+  });
+
+  // Tombol nabung
+  document.getElementById('nBtn').addEventListener('click',doNabung);
+
+  // Tombol tarik
+  document.getElementById('tBtn').addEventListener('click',function(){
+    document.getElementById('trM').classList.add('show');
+    document.getElementById('trI').value='';
+    setTimeout(function(){document.getElementById('trI').focus()},100);
+  });
+
+  // Enter di input nabung
+  document.getElementById('nInp').addEventListener('keydown',function(e){
+    if(e.key==='Enter')doNabung();
+  });
+
+  // Modal tarik
+  document.querySelector('.mc').addEventListener('click',function(){document.getElementById('trM').classList.remove('show')});
+  document.querySelector('.mr').addEventListener('click',doTr);
+  document.getElementById('trI').addEventListener('keydown',function(e){if(e.key==='Enter')doTr()});
+
+  // Bottom bar
+  document.getElementById('rstBtn').addEventListener('click',resetAll);
+  document.getElementById('infBtn').addEventListener('click',function(){showToast('Nabung tiap hari = streak bonus XP. Nabung besar 10%+ = achievement.','in')});
+}
+
+/* ====== GAME SCREEN ====== */
+function goGame(){
+  document.getElementById('welcomeScreen').classList.remove('active');
+  document.getElementById('gameScreen').classList.add('active');
+  render();
+}
+
+function render(){
+  if(!S)return;
+  var pc=Math.min(100,Math.round(S.saved/S.gp*100));
+  S.pc=pc;
+  var nx=xpL(S.lv);
+
+  document.getElementById('dLv').textContent=S.lv;
+  document.getElementById('dXt').textContent=S.xp+' / '+nx;
+  document.getElementById('dXb').style.width=Math.min(100,S.xp/nx*100)+'%';
+  document.getElementById('dSk').textContent=S.sk;
+  document.getElementById('tIc').innerHTML=S.gi;
+  document.getElementById('tNm').textContent=S.gn;
+  document.getElementById('tPr').textContent=fF(S.gp);
+
+  var circ=2*Math.PI*85;
+  document.getElementById('pFl').style.strokeDashoffset=circ-(pc/100)*circ;
+  document.getElementById('dPc').textContent=pc+'%';
+  document.getElementById('dSv').textContent=fF(S.saved);
+  document.getElementById('dRm').textContent=fF(Math.max(0,S.gp-S.saved));
+
+  // Milestones
+  var tk=document.getElementById('mTr');tk.innerHTML='';
+  [0,25,50,75,100].forEach(function(m){
+    var d=document.createElement('div');d.className='md';
+    if(pc>=m)d.classList.add('rch');
+    if(pc>=m&&pc<m+25&&m<100)d.classList.add('cur');
+    if(pc>=100&&m===100)d.classList.add('cur');
+    d.textContent=m+'%';tk.appendChild(d);
+  });
+
+  // Quick amounts
+  var qa=document.getElementById('qAm');qa.innerHTML='';
+  qA(S.gp).forEach(function(a){
+    var b=document.createElement('button');b.className='qb';b.textContent=fR(a);
+    b.addEventListener('click',function(){document.getElementById('nInp').value=a;doNabung()});
+    qa.appendChild(b);
+  });
+
+  // Achievements
+  var ag=document.getElementById('aGr');ag.innerHTML='';
+  ACHS.forEach(function(a){
+    var u=S.achs.indexOf(a.id)!==-1;
+    var c=document.createElement('div');c.className='ac '+(u?'ul':'lk');
+    c.innerHTML='<span class="ai">'+a.ic+'</span><div class="an">'+a.nm+'</div>';
+    c.title=a.nm;ag.appendChild(c);
+  });
+
+  // History
+  var hl=document.getElementById('hLs');
+  if(!S.hist.length){hl.innerHTML='<div style="text-align:center;color:var(--muted);font-size:.85rem;padding:20px">Belum ada aktivitas</div>';return}
+  hl.innerHTML='';
+  var arr=S.hist.slice(-20).reverse();
+  for(var i=0;i<arr.length;i++){
+    var h=arr[i],it=document.createElement('div');it.className='hi';
+    var ip=h.tp==='in',il=h.tp==='lv';
+    it.innerHTML='<div class="hi-i '+(ip?'i':il?'l':'o')+'"><i class="fas '+(ip?'fa-arrow-down':il?'fa-star':'fa-arrow-up')+'"></i></div><div class="hd"><div class="ht">'+h.tx+'</div><div class="hm">'+h.tm+'</div></div><div class="ha '+(ip?'hp':il?'':'hm')+'" '+(il?'style="color:var(--gold)"':'')+'>'+(il?'':(ip?'+':'-')+fF(h.am))+'</div>';
+    hl.appendChild(it);
+  }
+}
+
+/* ====== NABUNG ====== */
+function doNabung(){
+  var inp=document.getElementById('nInp');
+  var amt=parseInt(inp.value);
+  if(!amt||amt<=0){showToast('Masukkan nominal yang valid','wr');return}
+  if(S.won){showToast('Target sudah tercapai!','in');return}
+
+  var now=new Date(),today=now.toISOString().split('T')[0];
+  if(S.ld){var diff=Math.floor((now-new Date(S.ld))/864e5);if(diff===1)S.sk++;else if(diff>1)S.sk=1}else{S.sk=1}
+  S.ld=today;S.mx=Math.max(S.mx,S.sk);
+  S.saved+=amt;S.td++;
+  if(amt>=S.gp*.1)S.bd++;
+
+  var xg=Math.max(1,Math.round(amt/S.gp*500)),sb=0;
+  if(S.sk>=7)sb=Math.round(xg*.5);else if(S.sk>=3)sb=Math.round(xg*.2);
+  S.xp+=xg+sb;
+
+  var ts=now.toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  var ht='Nabung '+fF(amt);if(sb>0)ht+=' (streak +'+sb+' XP)';
+  S.hist.push({tp:'in',am:amt,tx:ht,tm:ts});
+
+  chkLv();chkAch();
+
+  if(S.saved>=S.gp&&!S.won){
+    S.won=true;sv();render();setTimeout(showWin,600);return;
+  }
+
+  sv();render();inp.value='';
+  showToast('+'+fF(amt)+' tersimpan! (+'+xg+(sb?'+'+sb:'')+' XP)','ok');
+  if(amt>=S.gp*.05)confetti(15);
+}
+
+function chkLv(){
+  var nd=xpL(S.lv);
+  while(S.xp>=nd){
+    S.xp-=nd;S.lv++;nd=xpL(S.lv);
+    var ts=new Date().toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    S.hist.push({tp:'lv',am:0,tx:'Level Up ke '+S.lv+'!',tm:ts});
+    showLvl(S.lv);
+  }
+}
+
+function chkAch(){
+  var o={td:S.td,pc:S.pc,lv:S.lv,mx:S.mx,bd:S.bd};
+  for(var i=0;i<ACHS.length;i++){
+    var a=ACHS[i];
+    if(S.achs.indexOf(a.id)===-1&&a.ck(o)){
+      S.achs.push(a.id);
+      (function(n){setTimeout(function(){showToast('Achievement: '+n,'in')},500)})(a.nm);
+    }
+  }
+}
+
+/* ====== TARIK ====== */
+function closeTr(){document.getElementById('trM').classList.remove('show')}
+function doTr(){
+  var amt=parseInt(document.getElementById('trI').value);
+  if(!amt||amt<=0){showToast('Masukkan nominal yang valid','wr');return}
+  if(amt>S.saved){showToast('Saldo tidak cukup','er');return}
+  S.saved-=amt;S.won=false;
+  var ts=new Date().toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  S.hist.push({tp:'out',am:amt,tx:'Tarik '+fF(amt),tm:ts});
+  sv();render();closeTr();
+  showToast('-'+fF(amt)+' ditarik','wr');
+}
+
+/* ====== OVERLAYS ====== */
+function showLvl(lv){
+  var o=document.getElementById('luOv');
+  document.getElementById('luL').textContent=lv;
+  var q=['Tabunganmu semakin kuat!','Satu langkah lebih dekat!','Kamu sedang on fire!','Konsistensi adalah kuncinya!','Luar biasa teruskan!','Financial warrior!'];
+  document.getElementById('luS').textContent=q[Math.floor(Math.random()*q.length)];
+  o.classList.add('show');confetti(30);
+  setTimeout(function(){o.classList.remove('show')},2000);
+}
+
+function showWin(){
+  document.getElementById('wT').textContent=fF(S.saved);
+  document.getElementById('wL').textContent='LV '+S.lv;
+  document.getElementById('wK').textContent=S.mx+' hari';
+  document.getElementById('winS').textContent='Kamu berhasil mengumpulkan '+fF(S.gp)+' untuk '+S.gn+'!';
+  document.getElementById('winOv').classList.add('show');confetti(80);
+}
+
+function resetAll(){
+  try{localStorage.removeItem(KEY)}catch(e){}
+  S=null;selG=null;cPrice=0;
+  document.getElementById('winOv').classList.remove('show');
+  document.getElementById('gameScreen').classList.remove('active');
+  document.getElementById('welcomeScreen').classList.add('active');
+  document.getElementById('btnS').disabled=true;
+  document.getElementById('cBox').classList.remove('vis');
+  document.getElementById('cInp').value='';
+  document.getElementById('cPrev').textContent='';
+  var all=document.querySelectorAll('.goal-card');
+  for(var i=0;i<all.length;i++)all[i].classList.remove('sel');
+}
+
+/* ====== TOAST & CONFETTI ====== */
+function showToast(msg,type){
+  var c=document.getElementById('tcc'),t=document.createElement('div');
+  t.className='tst '+(type||'in');
+  var ic={ok:'fa-check-circle',wr:'fa-exclamation-triangle',er:'fa-times-circle',in:'fa-info-circle'};
+  t.innerHTML='<i class="fas '+(ic[type]||ic.in)+'"></i><span>'+msg+'</span>';
+  c.appendChild(t);setTimeout(function(){if(t.parentNode)t.remove()},3000);
+}
+
+function confetti(n){
+  var c=document.getElementById('cfc'),cols=['#FFD700','#22C55E','#EF4444','#60A5FA','#F472B6','#FBBF24','#A78BFA'];
+  for(var i=0;i<n;i++){
+    var p=document.createElement('div');p.className='cp';
+    p.style.left=Math.random()*100+'%';
+    p.style.background=cols[Math.floor(Math.random()*cols.length)];
+    p.style.width=(Math.random()*8+4)+'px';p.style.height=p.style.width;
+    p.style.borderRadius=Math.random()>.5?'50%':'2px';
+    p.style.animationDuration=(Math.random()*2+1.5)+'s';
+    p.style.animationDelay=(Math.random()*.5)+'s';
+    c.appendChild(p);
+    (function(el){setTimeout(function(){if(el.parentNode)el.remove()},4000)})(p);
+  }
+}
+
+/* ====== PARTICLES ====== */
+(function(){
+  var c=document.getElementById('ptc');
+  for(var i=0;i<20;i++){
+    var p=document.createElement('div');p.className='particle';
+    p.style.left=Math.random()*100+'%';
+    p.style.animationDuration=(Math.random()*8+6)+'s';
+    p.style.animationDelay=(Math.random()*10)+'s';
+    p.style.width=(Math.random()*3+1)+'px';p.style.height=p.style.width;
+    p.style.background=Math.random()>.5?'var(--gold)':'var(--green)';
+    c.appendChild(p);
+  }
+})();
+
+/* ====== START ====== */
+init();
+</script>
+</body>
+</html>
